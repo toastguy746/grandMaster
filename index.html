@@ -1,0 +1,166 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>그마컷 체크</title>
+<style>
+body{margin:0;background:#15171c;color:#eee;font:14px/1.6 system-ui,sans-serif}main{max-width:820px;margin:auto;padding:16px}
+input,button{font:inherit;padding:8px 12px;border-radius:8px;border:1px solid #444;background:#22252c;color:#eee}button{background:#e0701f;border:0;cursor:pointer}
+#start{text-align:center;margin-top:30vh}.row{display:grid;grid-template-columns:1fr 32px 1fr;align-items:center;margin:10px 0}
+.box{background:#22252c;border:1px solid #444;border-radius:10px;padding:10px;height:100%;box-sizing:border-box}.arr{text-align:center;color:#e0701f;font-size:20px}
+.done{border-color:#3fa66a}img.i{width:28px;vertical-align:middle;margin-right:6px}small{color:#999}[hidden]{display:none}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#who{display:flex;align-items:center;gap:14px;min-width:0}.ava{width:88px;height:88px;flex:none;border-radius:16px;background:#22252c;overflow:hidden}
+.ava img{width:100%;height:100%;object-fit:cover;transform:scale(2.6)}#who h2{margin:0;font-size:22px}#who p{margin:0;color:#aaa}
+#back{background:none;border:1px solid #444;color:#bbb;white-space:nowrap}
+#prog{position:sticky;top:0;background:#15171c;padding:12px 0;z-index:1}.bar{height:10px;background:#2c2f37;border-radius:5px;overflow:hidden;margin-top:4px}#pb{height:100%;width:0;background:#e0701f;transition:width .6s}
+.panel{background:#1c1f25;border:1px solid #333;border-radius:12px;padding:14px;margin-bottom:16px}
+.g{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid #333}
+.f span{display:block;font-size:12px;color:#999}.f input,.f select{width:110px;height:38px;box-sizing:border-box;border-radius:8px;border:1px solid #444;background:#22252c;color:#eee;padding:0 10px;font:inherit}
+.chip{height:38px;display:flex;align-items:center;gap:6px;padding:0 12px;border:1px solid #444;border-radius:8px;cursor:pointer;box-sizing:border-box}.chip:has(:checked){border-color:#e0701f;background:#3a2718}.chip input{accent-color:#e0701f;margin:0}
+.sum{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.sp{display:block;margin-top:6px;font-size:12px;color:#999}.sp input{width:80px;padding:4px 8px}
+#favs{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:16px}#favs button{background:#22252c;border:1px solid #444}
+.act{display:flex;gap:8px}#fav{background:none;border:1px solid #444;color:#f5b942;white-space:nowrap}
+#event-controls{position:fixed;right:20px;bottom:20px;z-index:20;display:flex;gap:8px;padding:10px;background:#1c1f25;border:1px solid #454954;border-radius:12px;box-shadow:0 8px 28px #0009}
+#event-controls .chip{background:#22252c;white-space:nowrap}
+body:has(#ev:checked) .star-expected,body:has(#mi:checked) .miracle-expected{color:#ffb45e;font-weight:800;background:#4a2d18;border:1px solid #a85e25;border-radius:5px;padding:1px 5px;white-space:nowrap}
+@media(max-width:520px){#event-controls{right:10px;bottom:10px;gap:5px;padding:7px}#event-controls .chip{padding:0 8px;font-size:12px}}
+</style></head><body><main>
+<form id="start"><h1>그마컷 체크</h1><input id="nm" placeholder="캐릭터 닉네임" required> <button>등록</button><div id="favs"></div><p id="msg"></p></form>
+<section id="res" hidden>
+<div class="top"><div id="who"></div><div class="act"><button type="button" id="fav"></button><button id="back">닉네임 바꾸기</button></div></div>
+<div id="prog"><b id="pt"></b><div class="bar"><div id="pb"></div></div></div>
+<div class="panel">
+<div class="g"><label class="f"><span>17성권</span><input id="st" type="number" min="0" value="0" ></label><label class="f"><span>카유잠</span><input id="yu" type="number" min="0" value="0" ></label><label class="f"><span>카에에잠</span><input id="ee" type="number" min="0" value="0" ></label></div>
+<div class="g"><label class="f"><span>프리셋</span><select id="pre"><option value="">자동</option><option value="0">현재 착용</option><option value="1">프리셋 1</option><option value="2">프리셋 2</option><option value="3">프리셋 3</option></select></label>
+ </div>
+<div class="sum"><b id="pasum"></b><small id="left"></small></div></div>
+<div id="list"></div><small>Data based on NEXON Open API · 기대값은 흔적 복구·할인 제외 추정치</small></section></main>
+<div id="event-controls" aria-label="이벤트 적용">
+<label class="chip"><input id="ev" type="checkbox">샤타포스</label>
+<label class="chip"><input id="mi" type="checkbox">미라클 타임</label>
+</div>
+<script>
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
+// 목표: n 이름, s 부위, k 아이템명 키워드, p/a 잠재·에디 등급, pv 잠재 %, pl 잠재 줄, al 에디 줄, up 작, add 추옵, star, lv
+const R="레전드리",U="유니크",E="에픽";
+const T=[
+{n:"제네 무기",s:"무기",k:["제네시스"],to:"제네 해방",w:1,p:R,a:R,pl:3,al:1,tip:"레잠·유에잠 후 레전 등업"},
+{n:"블랙 보조",s:"보조무기",w:1,p:R,a:U,pl:3,al:2},
+{n:"엠블렘",s:"엠블렘",w:1,p:R,a:E,pl:2,al:1,tip:"카에에잠 1"},
+{n:"분노한 자쿰의 벨트",s:"벨트",k:["자쿰"],p:U,a:E,pv:15,al:2,up:4,add:106,star:18,lv:150,tip:"카유잠 1, 카에에잠 2"},
+{n:"트와일라이트 마크",s:"얼굴장식",k:["트와일라이트"],p:U,a:E,pv:15,al:2,up:4,add:106,star:18,lv:140},
+{n:"블랙빈/파풀라투스 마크",s:"눈장식",k:["블랙빈","파풀라투스"],p:U,a:E,pv:15,al:2,up:6,add:106,star:18,lv:145,tip:"카유잠 2"},
+{n:"데이브레이크 펜던트",s:"펜던트",k:["데이브레이크"],p:U,pv:15,a:E,al:2,up:6,add:106,star:18,lv:140},
+{n:"도미네이터 펜던트",s:"펜던트2",k:["도미네이터"],p:U,a:E,pv:15,al:2,up:6,add:106,star:18,lv:140,tip:"파편작"},
+{n:"에스텔라 이어링",s:"귀고리",k:["에스텔라"],p:U,pv:15,a:E,al:2,up:7,add:110,star:18,lv:160,tip:"노파방"},
+{n:"가디언 엔젤 링",s:"반지",k:["가디언 엔젤"],p:U,a:E,pv:15,al:2,up:3,star:18,lv:160},
+{n:"이벤트 링 1",s:"반지",ev:0,p:R,a:E,pv:21,al:2},
+{n:"이벤트 링 2",s:"반지",ev:1,p:R,a:E,pv:21,al:2},
+{n:"리스트레인트 링",s:"반지",k:["리스트레인트"],ring:4},
+{n:"컨티뉴어스 링",s:"반지",k:["컨티뉴어스"],ring:4},
+{n:"플라즈마 하트",s:"기계 심장",k:["플라즈마","페어리"],p:R,a:E,pv:21,al:2,up:10,star:18,lv:130},
+{n:"핑크빛 성배",s:"포켓 아이템",k:["성배"],add:120}];
+const JOBS={
+STR:"히어로 팔라딘 다크나이트 소울마스터 미하일 블래스터 데몬슬레이어 아란 카이저 아델 제로 바이퍼 캐논 스트라이커 은월 아크 렌",
+DEX:"보우마스터 신궁 패스파인더 윈드브레이커 와일드헌터 메르세데스 카인 캡틴 메카닉 엔젤릭버스터",
+INT:"아크메이지 비숍 플레임위자드 배틀메이지 에반 루미너스 일리움 라라 키네시스 레테",
+LUK:"나이트로드 섀도어 듀얼블레이 나이트워커 팬텀 카데나 칼리 호영",
+"STR|DEX|LUK":"제논","최대 HP":"데몬어벤져"};
+function mainStat(c){const n=c.replace(/\s/g,"");return Object.keys(JOBS).find(k=>JOBS[k].split(" ").some(j=>j==="아크"?n===j:n.includes(j)))}
+const label=m=>m==="STR|DEX|LUK"?"올스탯 환산":m;
+const lines=(e,pre)=>[1,2,3].map(i=>e?.[pre+i]).filter(Boolean);
+const magic=c=>mainStat(c)==="INT";
+function pct(ls,m){return Math.round(ls.reduce((t,l)=>{const x=l.match(/^(.+?)\s*:?\s*\+(\d+)%/);if(!x)return t;const k=x[1].trim();
+if(k==="올스탯")return t+(m==="최대 HP"?0:+x[2]);return t+(m.split("|").includes(k)?+x[2]/m.split("|").length:0)},0))}
+function count(ls,m,c,w,add){const att=magic(c)?"마력":"공격력";return ls.reduce((t,l)=>{
+if(w)return t+(new RegExp(`^${att}.*%|보스 몬스터.*데미지|방어율 무시`).test(l)?1:0);
+if(new RegExp(`^(${m==="최대 HP"?m:m+"|올스탯"})\\s*:?\\s*\\+\\d+%`).test(l))return t+1;
+if(add&&(new RegExp(`^${att}\\s*:?\\s*\\+\\d+$`).test(l)||m.split("|").some(k=>l.includes("레벨 당 "+k))||l.startsWith("크리티컬 데미지")))return t+1;
+if(add&&new RegExp(`^(${m})\\s*:?\\s*\\+\\d+$`).test(l))return t+.5;return t},0)}
+function grade(e,m,c){const o=e?.item_add_option||{},k={STR:"str",DEX:"dex",INT:"int",LUK:"luk"}[m];
+return (+o[k]||0)+(+o.all_stat||0)*10+(+o[magic(c)?"magic_power":"attack_power"]||0)*4}
+const C=[.09,.21,.38,.63,1.12,.71,.84,1.31],P=[.525,.4725,.42,.3675,.315,.315,.315,.1575],D=[0,0,0,0,0,.0206,.0206,.0674];
+let CUR=1,SPARE={};try{SPARE=JSON.parse(localStorage.getItem("spare"))||{}}catch(e){}
+function cost(lv,cur){const sv=$("ev").checked,sp=CUR;let E2=[],sum=0;
+for(let i=0;i<8;i++){const base=C[i]*(lv/200)**3,c=base*(sv?.7:1);let back=sp;for(let j=2;j<i;j++)back+=E2[j];
+E2[i]=(c+D[i]*(sv?.7:1)*back)/P[i];if(i>=5)E2[i]=Math.min(E2[i],(c+2*base)/P[i]);if(i+10>=cur)sum+=E2[i]}return sum.toFixed(1)+"억"}
+let DATA;
+// [확률, 천장(연속 실패), 1회 비용(억): 1~159 / 160~199 / 200~249 / 250+]
+const UP={p:[[.15,10,[.04,.04,.05,.05]],[.035,42,[.16,.17,.18,.20]],[.014,107,[.34,.36,.38,.43]]],
+a:[[.02381,62,[.10,.10,.11,.12]],[.009804,152,[.27,.29,.31,.34]],[.007,214,[.66,.71,.75,.83]]]};
+function upCost(type,from,to,lv){const i=lv>=250?3:lv>=200?2:lv>=160?1:0;let sum=0;
+for(let g=Math.max(from,1);g<to;g++){const[p,n,c]=UP[type][g-1];const q=$("mi").checked?p*2:p;sum+=(1-(1-q)**(n+1))/q*c[i]}return sum.toFixed(1)+"억"}
+// 현재 착용 + 프리셋 1~3 중 그마컷 조건을 가장 많이 채우는 세팅을 고름 (동점이면 스타포스 합)
+let BEST=0;
+function render(){const{basic:b,items:now,presets=[]}=DATA;let top=-1,pick=now,no=0;
+[[],...presets].forEach((p,i)=>{if(i&&!p.length)return;const set=[...p,...now.filter(x=>!p.some(y=>y.item_equipment_slot===x.item_equipment_slot))];
+if($("pre").value&&+$("pre").value!==i)return;const v=draw(set);if(v>top){top=v;pick=set;no=i}});
+draw(pick);$("who").lastElementChild?.insertAdjacentHTML("beforeend",`<p>기준 세팅: ${no?"프리셋 "+no:"현재 착용"}</p>`)}
+const squash=x=>x.replace(/\s/g,"");
+const everyRing=()=>[DATA.items,...(DATA.presets||[])].flat().filter(x=>x.item_equipment_slot.startsWith("반지"));
+let ICON={};try{ICON=JSON.parse(localStorage.getItem("icons"))||{}}catch(e){}
+const every=()=>[DATA.items,...(DATA.presets||[])].flat();
+function find(t,items,used){const pool=[...items,...every()],has=(x,k)=>squash(x.item_name).includes(squash(k));
+if(t.k){const best=l=>l.filter(x=>t.k.some(k=>has(x,k))).sort((a,b)=>b.starforce-a.starforce)[0],hit=best(items)||best(every());if(hit||t.s==="반지")return hit}
+const pen=t.s.startsWith("펜던트"),ok=x=>!pen||!(/정령의|도미네이터|데이브레이크/.test(x.item_name)||used.has(x.item_name));
+return pool.find(x=>x.item_equipment_slot===t.s&&ok(x))||(pen?pool.find(x=>x.item_equipment_slot.startsWith("펜던트")&&ok(x)):undefined)}
+const icon=u=>u?`<img class="i" src="${esc(u)}" alt="">`:"";
+function scroll(e,m,c){const o=e?.item_etc_option||{},up=+e?.scroll_upgrade||0,att=+o[magic(c)?"magic_power":"attack_power"]||0,
+st=+o[{STR:"str",DEX:"dex",INT:"int",LUK:"luk"}[m]]||0,A=magic(c)?"마력":"공격력";
+const kind=!up?"":att>=up*3?"att":st?"stat":"";
+return{kind,text:!up?"작 없음":`${kind==="att"?A+"작":kind==="stat"?"주스탯작":"작"} ${up}작`}}
+function draw(items){const{basic:b}=DATA,c=b.character_class,m=mainStat(c);
+if(!m){$("who").innerHTML=`<p>아직 등록 안 된 직업이야: ${esc(c)}</p>`;$("list").innerHTML="";$("pt").textContent="";$("pb").style.width="0";return}
+$("who").innerHTML=`<div class="ava"><img src="${esc(b.character_image)}" alt=""></div><div><h2>${esc(b.character_name)}</h2><p>Lv.${b.character_level} ${esc(c)}, ${esc(b.world_name)} 월드, 주스탯 ${label(m)}</p></div>`;
+const rings=items.filter(e=>e.item_equipment_slot.startsWith("반지")),spare=rings.filter(e=>!/가디언 엔젤|리스트레인트|컨티뉴어스/.test(e.item_name));
+let done=0,all=0;const used=new Set();every().forEach(x=>ICON[x.item_name]=x.item_icon);try{localStorage.setItem("icons",JSON.stringify(ICON))}catch(e){}
+const cand={st:[],yu:[],ee:[]};let scrolls=0;
+let html=T.map((t,idx)=>{CUR=SPARE[t.n]??1;const e=t.ev!=null?spare[t.ev]:find(t,items,used);if(e)used.add(e.item_name);
+const same=e&&(!t.k||t.k.some(k=>e.item_name.includes(k)));
+const pl=lines(e,"potential_option_"),al=lines(e,"additional_potential_option_"),star=+e?.starforce||0;
+const pv=pct(pl,m),pn=count(pl,m,c,t.w),an=count(al,m,c,t.w,true),up=+e?.scroll_upgrade||0,ad=grade(e,m,c),ring=+e?.special_ring_level||0;
+const lv=+e?.item_base_option?.base_equipment_level||t.lv||150;
+const cur=[],need=[],chk=(bad,s)=>bad&&need.push(s);
+const rank={"레어":1,"에픽":2,"유니크":3,"레전드리":4};
+if(!same)need.push(`<b>${e?esc(e.item_name):"미착용"} → ${t.to||t.n}</b>`);
+if(e){if(t.star){cur.push(`${star}★`);chk(!same||star<t.star,same?`${star}★ → 18★ (<span class="star-expected">${cost(t.lv,star)}</span>)`:`교체 후 18★ (10★부터 약 <span class="star-expected">${cost(t.lv,10)}</span>, 0~10★·아이템값 별도)`)}
+if(t.p){const g=e.potential_option_grade;cur.push(`잠재 ${g||"없음"}: ${t.w?pn+"줄":label(m)+" "+pv+"%"}`);chk((rank[g]||0)<rank[t.p],`잠재 ${t.p} 등업 (약 <span class="miracle-expected">${upCost("p",rank[g]||1,rank[t.p],lv)}</span>)`);
+chk(t.pv&&pv<t.pv,`${label(m)} ${pv}% → ${t.pv}%`);chk(t.pl&&pn<t.pl,`잠재 ${pn}줄 → ${t.pl}줄`)}
+if(t.a){const g=e.additional_potential_option_grade;cur.push(`에디 ${g||"없음"}: ${an}줄`);chk((rank[g]||0)<rank[t.a],`에디 ${t.a} 등업 (약 <span class="miracle-expected">${upCost("a",rank[g]||1,rank[t.a],lv)}</span>)`);chk(an<t.al,`에디 ${an}줄 → ${t.al}줄`)}
+if(t.up){const sc=scroll(e,m,c),want=t.n.startsWith("도미네이터")?"파편작":t.s==="기계 심장"?"매지컬":magic(c)?"프악마":"프악공",wrong=want!=="파편작"&&sc.kind==="stat";
+if(want==="프악마"||want==="프악공")scrolls+=!same||wrong?t.up:Math.max(0,t.up-up);cur.push(sc.text);chk(up<t.up||wrong,`${wrong?"아크 이노센트, 이후 ":""}${want} ${t.up}작`)}
+if(t.add&&/[|]|HP/.test(m))cur.push("추옵: 직접 확인");else if(t.add){cur.push(`추옵 ${ad}급`);chk(ad<t.add,`추옵 ${ad}급 → ${t.add}급`)}
+if(t.ring){cur.push(`${ring}레벨`);chk(ring<t.ring,`${ring}렙 → ${t.ring}렙`)}}
+const judge=!/[|]|HP/.test(m);
+if(!same){const want=t.n.startsWith("도미네이터")?"파편작":t.s==="기계 심장"?"매지컬":magic(c)?"프악마":"프악공";
+need.splice(0,need.length,`<b>${e?esc(e.item_name):"미착용"} → ${t.to||t.n}</b>`,...[t.star&&`${t.star}★`,
+t.p&&`잠재 ${t.p}${t.pv?` ${label(m)} ${t.pv}%`:t.pl?` ${t.pl}줄`:""}`,t.a&&`에디 ${t.a} ${t.al}줄`,
+t.up&&`${want} ${t.up}작`,t.add&&`추옵 ${t.add}급`,t.ring&&`${t.ring}레벨`].filter(Boolean))}
+const n=1+!!t.star+!!t.p+!!t.pv+!!t.pl+2*!!t.a+!!t.up+!!(t.add&&judge)+!!t.ring;
+all+=n;
+if(e&&same&&t.star&&star<17)cand.st.push({idx,v:parseFloat(cost(t.lv,star))-parseFloat(cost(t.lv,17))});
+if(e&&same){const g=rank[e.potential_option_grade]||1,h=rank[e.additional_potential_option_grade]||1;
+if(rank[t.p]>=3&&g<3)cand.yu.push({idx,v:+parseFloat(upCost("p",g,3,lv))});
+if(t.a&&h<2)cand.ee.push({idx,v:+parseFloat(upCost("a",h,2,lv))})}if(e&&same)done+=n-need.length;
+return `<div class="row"><div class="box"><b>${e?`<img class="i" src="${esc(e.item_icon)}" alt="">${esc(e.item_name)}`:esc(t.s)+" 미착용"}</b><br>${cur.map(esc).join("<br>")}${e?`<br><small>${pl.map(esc).join(" / ")}<br>${al.map(esc).join(" / ")}</small>`:""}</div><div class="arr">➜</div>
+<div class="box ${need.length?"":"done"}">${icon(same?e.item_icon:Object.entries(ICON).find(([n])=>t.k?.some(k=>squash(n).includes(squash(k))))?.[1])}<small>목표: ${esc(t.to||t.n)}</small><br>${need.join("<br>")||"✅ 달성"}${e&&same&&t.star&&star<18?`<label class="sp">노작값(억) <input type="number" min="0" step="0.1" data-sp="${t.n}" value="${CUR}"></label>`:""}<!--st${idx}--><!--yu${idx}--><!--ee${idx}--></div></div>`}).join("");
+const left=[];for(const[id,name]of[["st","17성권"],["yu","카유잠"],["ee","카에에잠"]]){const have=Math.max(0,Math.floor(+$(id).value||0)),use=cand[id].sort((a,b)=>b.v-a.v).slice(0,have);
+use.forEach(u=>html=html.replace(`<!--${id}${u.idx}-->`,`<br><b style="color:#e0701f">${name} 사용${id==="st"?` (약 ${u.v.toFixed(1)}억 절약)`:""}</b>`));if(have>use.length)left.push(`${name} ${have-use.length}개 남음`)}
+$("list").innerHTML=html;$("pasum").textContent=`장신구 프악마 완작 ${scrolls}장 = ${(scrolls*.6).toFixed(1)}억`;$("left").textContent=left.join(" · ");
+const rate=Math.floor(done/all*100);$("pb").style.width=rate+"%";$("pt").textContent=`그마컷 달성률 ${rate}% (${done}/${all}개 조건)`;
+return done*10000+items.reduce((t,x)=>t+(+x.starforce||0),0)}
+async function load(name){$("msg").textContent="불러오는 중…";
+try{const r=await fetch("/api/equip?name="+encodeURIComponent(name)),d=await r.json();if(!r.ok)throw new Error(d.error);
+DATA=d;$("pre").value="";render();drawFav();$("start").hidden=true;$("res").hidden=false;$("msg").textContent=""}catch(e){$("msg").textContent="실패: "+e.message}}
+$("start").onsubmit=ev=>{ev.preventDefault();load($("nm").value.trim())};
+$("back").onclick=()=>{$("res").hidden=true;$("start").hidden=false};$("pre").onchange=$("st").oninput=$("yu").oninput=$("ee").oninput=$("ev").onchange=$("mi").onchange=render;
+$("list").onchange=ev=>{const n=ev.target.dataset.sp;if(!n)return;SPARE[n]=Math.max(0,+ev.target.value||0);
+try{localStorage.setItem("spare",JSON.stringify(SPARE))}catch(e){}render()};
+// 즐겨찾기와 주문서 개수는 이 브라우저에 저장
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+let FAV=read("favs",[]);
+function drawFav(){$("favs").innerHTML=FAV.map(n=>`<button type="button" data-n="${esc(n)}">★ ${esc(n)}</button>`).join("");
+if(DATA)$("fav").textContent=FAV.includes(DATA.basic.character_name)?"★ 즐겨찾기 해제":"☆ 즐겨찾기"}
+$("fav").onclick=()=>{const n=DATA.basic.character_name;FAV=FAV.includes(n)?FAV.filter(x=>x!==n):[...FAV,n];save("favs",FAV);drawFav()};
+$("favs").onclick=ev=>{const n=ev.target.dataset.n;if(n){$("nm").value=n;load(n)}};
+for(const id of ["st","yu","ee"]){$(id).value=read("cnt-"+id,0);$(id).addEventListener("input",()=>save("cnt-"+id,+$(id).value||0))}
+drawFav();
+</script></body></html>
