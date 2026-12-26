@@ -20,7 +20,9 @@ input,button{font:inherit;padding:8px 12px;border-radius:8px;border:1px solid #4
 .act{display:flex;gap:8px}#fav{background:none;border:1px solid #444;color:#f5b942;white-space:nowrap}
 #event-controls{position:fixed;right:20px;bottom:20px;z-index:20;display:flex;gap:8px;padding:10px;background:#1c1f25;border:1px solid #454954;border-radius:12px;box-shadow:0 8px 28px #0009}
 #event-controls .chip{background:#22252c;white-space:nowrap}
-body:has(#ev:checked) .star-expected,body:has(#mi:checked) .miracle-expected{color:#ffb45e;font-weight:800;background:#4a2d18;border:1px solid #a85e25;border-radius:5px;padding:1px 5px;white-space:nowrap}
+body:has(input[name=evt]:not([value=""]):checked) .star-expected,body:has(.mvp:checked,#pc:checked) .star-expected,body:has(#mi:checked) .miracle-expected{color:#ffb45e;font-weight:800;background:#4a2d18;border:1px solid #a85e25;border-radius:5px;padding:1px 5px;white-space:nowrap}
+body:has(#res[hidden]) #event-controls{display:none}
+#event-controls{flex-direction:column;max-height:75vh;overflow:auto;font-size:12px}#event-controls label,#event-controls b{display:flex;gap:6px;align-items:center;cursor:pointer}#event-controls b{margin-top:6px;color:#999}#event-controls summary{cursor:pointer;font-weight:700}#event-controls input{accent-color:#e0701f;margin:0}
 @media(max-width:520px){#event-controls{right:10px;bottom:10px;gap:5px;padding:7px}#event-controls .chip{padding:0 8px;font-size:12px}}
 </style></head><body><main>
 <form id="start"><h1>그마컷 체크</h1><input id="nm" placeholder="캐릭터 닉네임" required> <button>등록</button><div id="favs"></div><p id="msg"></p></form>
@@ -33,10 +35,26 @@ body:has(#ev:checked) .star-expected,body:has(#mi:checked) .miracle-expected{col
  </div>
 <div class="sum"><b id="pasum"></b><small id="left"></small></div></div>
 <div id="list"></div><small>Data based on NEXON Open API · 기대값은 흔적 복구·할인 제외 추정치</small></section></main>
-<div id="event-controls" aria-label="이벤트 적용">
-<label class="chip"><input id="ev" type="checkbox">샤타포스</label>
-<label class="chip"><input id="mi" type="checkbox">미라클 타임</label>
-</div>
+<div id="event-controls" aria-label="이벤트 적용"><details open><summary>이벤트 · 할인</summary>
+<b>스타포스 이벤트</b>
+<label><input type="radio" name="evt" value="" checked>없음</label>
+<label><input type="radio" name="evt" value="o">10성 이하 1+1</label>
+<label><input type="radio" name="evt" value="d">비용 30% 할인</label>
+<label><input type="radio" name="evt" value="">흔적 복구 메소 20% 할인</label>
+<label><input type="radio" name="evt" value="h">5·10·15성 100%</label>
+<label><input type="radio" name="evt" value="b">파괴 확률 30% 감소</label>
+<label><input type="radio" name="evt" value="bo">짭타포스 (1+1·파괴 감소)</label>
+<label><input type="radio" name="evt" value="db">샤이닝 스타포스</label>
+<label><input type="radio" name="evt" value="db">샤이닝 (+흔적 복구 20%)</label>
+<label><input type="radio" name="evt" value="dbh">샤이닝 (+5·10·15성 100%)</label>
+<b>강화비용 할인</b>
+<label><input type="checkbox" id="m1" class="mvp" value=".03">MVP 실버</label>
+<label><input type="checkbox" id="m2" class="mvp" value=".05">MVP 골드</label>
+<label><input type="checkbox" id="m3" class="mvp" value=".1">MVP 다이아</label>
+<label><input type="checkbox" id="pc" value=".05">PC방</label>
+<b>큐브</b>
+<label><input id="mi" type="checkbox">미라클 타임</label>
+</details></div>
 <script>
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
 // 목표: n 이름, s 부위, k 아이템명 키워드, p/a 잠재·에디 등급, pv 잠재 %, pl 잠재 줄, al 에디 줄, up 작, add 추옵, star, lv
@@ -79,9 +97,11 @@ function grade(e,m,c){const o=e?.item_add_option||{},k={STR:"str",DEX:"dex",INT:
 return (+o[k]||0)+(+o.all_stat||0)*10+(+o[magic(c)?"magic_power":"attack_power"]||0)*4}
 const C=[.09,.21,.38,.63,1.12,.71,.84,1.31],P=[.525,.4725,.42,.3675,.315,.315,.315,.1575],D=[0,0,0,0,0,.0206,.0206,.0674];
 let CUR=1,SPARE={};try{SPARE=JSON.parse(localStorage.getItem("spare"))||{}}catch(e){}
-function cost(lv,cur){const sv=$("ev").checked,sp=CUR;let E2=[],sum=0;
-for(let i=0;i<8;i++){const base=C[i]*(lv/200)**3,c=base*(sv?.7:1);let back=sp;for(let j=2;j<i;j++)back+=E2[j];
-E2[i]=(c+D[i]*(sv?.7:1)*back)/P[i];if(i>=5)E2[i]=Math.min(E2[i],(c+2*base)/P[i]);if(i+10>=cur)sum+=E2[i]}return sum.toFixed(1)+"억"}
+function cost(lv,cur){const f=document.querySelector("input[name=evt]:checked").value,has=k=>f.includes(k),sp=CUR;
+const off=["m1","m2","m3","pc"].reduce((t,id)=>t+($(id).checked?+$(id).value:0),0);let E2=[],sum=0;
+for(let i=0;i<8;i++){const star=i+10,sure=has("h")&&(star===10||star===15),base=C[i]*(lv/200)**3,c=base*(has("d")?.7:1)*(star<17?1-off:1),
+p=sure?1:P[i],d=sure?0:D[i]*(has("b")?.7:1);let back=sp;for(let j=2;j<i;j++)back+=E2[j];
+E2[i]=(c+d*back)/p;if(i>=5)E2[i]=Math.min(E2[i],(c+2*base)/p);if(star>=cur&&!(has("o")&&i===1&&cur<=10))sum+=E2[i]}return sum.toFixed(1)+"억"}
 let DATA;
 // [확률, 천장(연속 실패), 1회 비용(억): 1~159 / 160~199 / 200~249 / 250+]
 const UP={p:[[.15,10,[.04,.04,.05,.05]],[.035,42,[.16,.17,.18,.20]],[.014,107,[.34,.36,.38,.43]]],
@@ -149,9 +169,15 @@ const rate=Math.floor(done/all*100);$("pb").style.width=rate+"%";$("pt").textCon
 return done*10000+items.reduce((t,x)=>t+(+x.starforce||0),0)}
 async function load(name){$("msg").textContent="불러오는 중…";
 try{const r=await fetch("/api/equip?name="+encodeURIComponent(name)),d=await r.json();if(!r.ok)throw new Error(d.error);
-DATA=d;$("pre").value="";render();drawFav();$("start").hidden=true;$("res").hidden=false;$("msg").textContent=""}catch(e){$("msg").textContent="실패: "+e.message}}
-$("start").onsubmit=ev=>{ev.preventDefault();load($("nm").value.trim())};
-$("back").onclick=()=>{$("res").hidden=true;$("start").hidden=false};$("pre").onchange=$("st").oninput=$("yu").oninput=$("ee").oninput=$("ev").onchange=$("mi").onchange=render;
+if(name!==cur())return;DATA=d;$("pre").value="";render();drawFav();$("start").hidden=true;$("res").hidden=false;$("msg").textContent=""}catch(e){if(name!==cur())return;$("res").hidden=true;$("start").hidden=false;$("msg").textContent="실패: "+e.message}}
+// 주소의 #닉네임으로 화면을 정함 (뒤로가기·새로고침 지원)
+function cur(){try{return decodeURIComponent(location.hash.slice(1))}catch(e){return""}}
+function show(){const n=cur();if(n){$("nm").value=n;load(n)}else{$("res").hidden=true;$("start").hidden=false;$("msg").textContent=""}}
+function go(n){if(n===cur())show();else location.hash=encodeURIComponent(n)}
+window.onhashchange=show;
+$("start").onsubmit=ev=>{ev.preventDefault();go($("nm").value.trim())};
+$("back").onclick=()=>go("");$("pre").onchange=$("st").oninput=$("yu").oninput=$("ee").oninput=$("mi").onchange=render;
+$("event-controls").addEventListener("change",ev=>{const t=ev.target;if(t.classList.contains("mvp")&&t.checked)document.querySelectorAll(".mvp").forEach(x=>x.checked=x===t);if(DATA)render()});
 $("list").onchange=ev=>{const n=ev.target.dataset.sp;if(!n)return;SPARE[n]=Math.max(0,+ev.target.value||0);
 try{localStorage.setItem("spare",JSON.stringify(SPARE))}catch(e){}render()};
 // 즐겨찾기와 주문서 개수는 이 브라우저에 저장
@@ -160,7 +186,8 @@ let FAV=read("favs",[]);
 function drawFav(){$("favs").innerHTML=FAV.map(n=>`<button type="button" data-n="${esc(n)}">★ ${esc(n)}</button>`).join("");
 if(DATA)$("fav").textContent=FAV.includes(DATA.basic.character_name)?"★ 즐겨찾기 해제":"☆ 즐겨찾기"}
 $("fav").onclick=()=>{const n=DATA.basic.character_name;FAV=FAV.includes(n)?FAV.filter(x=>x!==n):[...FAV,n];save("favs",FAV);drawFav()};
-$("favs").onclick=ev=>{const n=ev.target.dataset.n;if(n){$("nm").value=n;load(n)}};
+$("favs").onclick=ev=>{const n=ev.target.dataset.n;if(n)go(n)};
 for(const id of ["st","yu","ee"]){$(id).value=read("cnt-"+id,0);$(id).addEventListener("input",()=>save("cnt-"+id,+$(id).value||0))}
 drawFav();
+show();
 </script></body></html>
